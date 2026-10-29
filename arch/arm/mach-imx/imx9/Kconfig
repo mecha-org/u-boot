@@ -206,8 +206,20 @@ config TARGET_IMX952_EVK
 	imply BOOTSTD_FULL
 	imply OF_UPSTREAM
 
+config TARGET_IMX95_15X15_MECHA_COMET
+	bool "imx95_15x15_mecha_comet"
+	select IMX95
+	select CMD_REMOTEPROC
+	select REMOTEPROC
+	select REMOTEPROC_IMX
+	select REGMAP
+	select SYSCON
+	imply BOOTSTD_BOOTCOMMAND
+	imply BOOTSTD_FULL
+
 endchoice
 
+source "board/mecha/comet-imx95/Kconfig"
 source "board/nxp/imx91_evk/Kconfig"
 source "board/nxp/imx91_frdm/Kconfig"
 source "board/nxp/imx93_evk/Kconfig"

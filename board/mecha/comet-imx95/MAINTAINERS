@@ -1,0 +1,6 @@
+i.MX95 MECHA COMET
+M:	Advait Dhamorikar <advaitd@mechasystems.com>
+S:	Maintained
+F:	board/mecha/comet-imx95/
+F:	include/configs/comet.h
+F:	configs/imx95_15x15_comet_defconfig

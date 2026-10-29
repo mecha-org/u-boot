@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Copyright 2026 Mecha Systems Pvt. Ltd.
+ */
+
+/dts-v1/;
+
+#include "imx95-mecha-comet.dtsi"
+#include "imx95-mecha-comet-u-boot.dtsi"
+
+/ {
+	memory@80000000 {
+		device_type = "memory";
+		reg = <0x0 0x80000000 0x0 0x80000000>,
+		      <0x1 0x00000000 0x0 0x80000000>;
+	};
+};
