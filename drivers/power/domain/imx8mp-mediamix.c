@@ -15,14 +15,19 @@
 
 #define BLK_SFT_RSTN		0x0
 #define BLK_CLK_EN		0x4
+#define BLK_MIPI_RESET_DIV	0x8
 
 struct imx8mp_mediamix_priv {
 	void __iomem *base;
 	struct clk clk_apb;
 	struct clk clk_axi;
+	struct clk clk_disp1;
 	struct clk clk_disp2;
+	struct clk clk_phy;
 	struct power_domain pd_bus;
+	struct power_domain pd_lcdif1;
 	struct power_domain pd_lcdif2;
+	struct power_domain pd_mipi_dsi1;
 };
 
 static int imx8mp_mediamix_on(struct power_domain *power_domain)
@@ -32,9 +37,21 @@ static int imx8mp_mediamix_on(struct power_domain *power_domain)
 	struct power_domain *domain;
 	struct clk *clk;
 	u32 reset;
+	u32 mipi_phy_rst = 0;
 	int ret;
 
 	switch (power_domain->id) {
+	case IMX8MP_MEDIABLK_PD_MIPI_DSI_1:
+		domain = &priv->pd_mipi_dsi1;
+		clk = &priv->clk_phy;
+		reset = BIT(0) | BIT(1);
+		mipi_phy_rst = BIT(17);
+		break;
+	case IMX8MP_MEDIABLK_PD_LCDIF_1:
+		domain = &priv->pd_lcdif1;
+		clk = &priv->clk_disp1;
+		reset = BIT(4) | BIT(5) | BIT(23);
+		break;
 	case IMX8MP_MEDIABLK_PD_LCDIF_2:
 		domain = &priv->pd_lcdif2;
 		clk = &priv->clk_disp2;
@@ -78,6 +95,10 @@ static int imx8mp_mediamix_on(struct power_domain *power_domain)
 	/* Release reset */
 	setbits_le32(priv->base + BLK_SFT_RSTN, reset);
 
+	/* Release MIPI PHY reset */
+	if (mipi_phy_rst)
+		setbits_le32(priv->base + BLK_MIPI_RESET_DIV, mipi_phy_rst);
+
 	return 0;
 
 dis_lcdif_clk:
@@ -99,8 +120,20 @@ static int imx8mp_mediamix_off(struct power_domain *power_domain)
 	struct power_domain *domain;
 	struct clk *clk;
 	u32 reset;
+	u32 mipi_phy_rst = 0;
 
 	switch (power_domain->id) {
+	case IMX8MP_MEDIABLK_PD_MIPI_DSI_1:
+		domain = &priv->pd_mipi_dsi1;
+		clk = &priv->clk_phy;
+		reset = BIT(0) | BIT(1);
+		mipi_phy_rst = BIT(17);
+		break;
+	case IMX8MP_MEDIABLK_PD_LCDIF_1:
+		domain = &priv->pd_lcdif1;
+		clk = &priv->clk_disp1;
+		reset = BIT(4) | BIT(5) | BIT(23);
+		break;
 	case IMX8MP_MEDIABLK_PD_LCDIF_2:
 		domain = &priv->pd_lcdif2;
 		clk = &priv->clk_disp2;
@@ -109,6 +142,10 @@ static int imx8mp_mediamix_off(struct power_domain *power_domain)
 	default:
 		return -EINVAL;
 	}
+
+	/* Put MIPI PHY into reset */
+	if (mipi_phy_rst)
+		clrbits_le32(priv->base + BLK_MIPI_RESET_DIV, mipi_phy_rst);
 
 	/* Put devices into reset and disable clocks */
 	clrbits_le32(priv->base + BLK_SFT_RSTN, reset);
@@ -160,7 +197,15 @@ static int imx8mp_mediamix_probe(struct udevice *dev)
 	if (ret < 0)
 		return ret;
 
+	ret = clk_get_by_name(dev, "disp1", &priv->clk_disp1);
+	if (ret < 0)
+		return ret;
+
 	ret = clk_get_by_name(dev, "disp2", &priv->clk_disp2);
+	if (ret < 0)
+		return ret;
+
+	ret = clk_get_by_name(dev, "phy", &priv->clk_phy);
 	if (ret < 0)
 		return ret;
 
@@ -168,12 +213,24 @@ static int imx8mp_mediamix_probe(struct udevice *dev)
 	if (ret < 0)
 		return ret;
 
-	ret = power_domain_get_by_name(dev, &priv->pd_lcdif2, "lcdif2");
+	ret = power_domain_get_by_name(dev, &priv->pd_lcdif1, "lcdif1");
 	if (ret < 0)
 		goto free_bus_pd;
 
+	ret = power_domain_get_by_name(dev, &priv->pd_lcdif2, "lcdif2");
+	if (ret < 0)
+		goto free_lcdif1_pd;
+
+	ret = power_domain_get_by_name(dev, &priv->pd_mipi_dsi1, "mipi-dsi1");
+	if (ret < 0)
+		goto free_lcdif2_pd;
+
 	return 0;
 
+free_lcdif2_pd:
+	power_domain_free(&priv->pd_lcdif2);
+free_lcdif1_pd:
+	power_domain_free(&priv->pd_lcdif1);
 free_bus_pd:
 	power_domain_free(&priv->pd_bus);
 	return ret;
@@ -183,7 +240,9 @@ static int imx8mp_mediamix_remove(struct udevice *dev)
 {
 	struct imx8mp_mediamix_priv *priv = dev_get_priv(dev);
 
+	power_domain_free(&priv->pd_mipi_dsi1);
 	power_domain_free(&priv->pd_lcdif2);
+	power_domain_free(&priv->pd_lcdif1);
 	power_domain_free(&priv->pd_bus);
 
 	return 0;
