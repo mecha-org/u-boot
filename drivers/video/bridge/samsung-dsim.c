@@ -46,6 +46,9 @@ static int samsung_dsim_attach(struct udevice *dev)
 
 	mplat = dev_get_plat(priv->panel);
 	mplat->device = &priv->device;
+	device->lanes = mplat->lanes;
+	device->format = mplat->format;
+	device->mode_flags = mplat->mode_flags;
 
 	ret = video_link_get_display_timings(&timings);
 	if (ret) {
@@ -147,6 +150,7 @@ struct video_bridge_ops samsung_dsim_ops = {
 static const struct udevice_id samsung_dsim_ids[] = {
 	{ .compatible = "fsl,imx8mm-mipi-dsim", .data = DSIM_TYPE_IMX8MM },
 	{ .compatible = "fsl,imx8mn-mipi-dsim", .data = DSIM_TYPE_IMX8MM },
+	{ .compatible = "fsl,imx8mp-mipi-dsim", .data = DSIM_TYPE_IMX8MP },
 	{ }
 };
 
