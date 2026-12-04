@@ -325,9 +325,21 @@ void dwc3_imx8mp_glue_configure(struct udevice *dev, int index,
 
 #define USB_CTRL1_OC_POLARITY	BIT(16) /* 0 - HIGH / 1 - LOW */
 #define USB_CTRL1_PWR_POLARITY	BIT(17) /* 0 - HIGH / 1 - LOW */
-	fdt_addr_t regs = dev_read_addr_index(dev, 1);
-	void *base = map_physmem(regs, 0x8, MAP_NOCACHE);
+	fdt_addr_t regs;
+	void *base;
 	u32 value;
+
+	if (device_is_compatible(dev, "nxp,imx8mp-dwc3"))
+		regs = dev_read_addr_name(dev, "glue");
+	else
+		regs = dev_read_addr_index(dev, 1);
+
+	if (regs == FDT_ADDR_T_NONE) {
+		dev_err(dev, "missing glue registers\n");
+		return;
+	}
+
+	base = map_physmem(regs, 0x8, MAP_NOCACHE);
 
 	value = readl(base + USB_CTRL0);
 
@@ -548,6 +560,11 @@ static const struct dwc3_glue_ops rk_ops = {
 	.glue_get_ctrl_dev = dwc3_flat_dt_get_ctrl_dev,
 };
 
+static const struct dwc3_glue_ops imx8mp_flat_dt_ops = {
+	.glue_configure = dwc3_imx8mp_glue_configure,
+	.glue_get_ctrl_dev = dwc3_flat_dt_get_ctrl_dev,
+};
+
 static int dwc3_glue_bind_common(struct udevice *parent, ofnode node)
 {
 	const char *name = ofnode_get_name(node);
@@ -756,6 +773,7 @@ static const struct udevice_id dwc3_glue_ids[] = {
 	{ .compatible = "qcom,dwc3", .data = (ulong)&qcom_ops },
 	{ .compatible = "qcom,snps-dwc3", .data = (ulong)&qcom_flat_dt_ops },
 	{ .compatible = "fsl,imx8mp-dwc3", .data = (ulong)&imx8mp_ops },
+	{ .compatible = "nxp,imx8mp-dwc3", .data = (ulong)&imx8mp_flat_dt_ops },
 	{ .compatible = "fsl,imx8mq-dwc3" },
 	{ .compatible = "intel,tangier-dwc3" },
 	{ .compatible = "samsung,exynos7870-dwusb3" },
