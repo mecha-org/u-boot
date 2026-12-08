@@ -36,7 +36,7 @@ struct efi_capsule_update_info update_info = {
 
 int ft_board_setup(void *blob, struct bd_info *bd)
 {
-	int ret, node;
+	int ret;
 	int banks = 1;
 	u64 base[CONFIG_NR_DRAM_BANKS];
 	u64 size[CONFIG_NR_DRAM_BANKS];
